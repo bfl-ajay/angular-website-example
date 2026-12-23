@@ -1,0 +1,52 @@
+name: Generate Package Lock
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - uat
+    paths:
+      - 'package.json'
+      - '.github/workflows/generate-package-lock.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  generate-lockfile:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/uat'
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: uat
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup npm
+        run: npm install -g npm@10.8.2
+
+      - name: Generate Package Lock
+        run: npm install --package-lock-only --ignore-scripts
+
+      - name: Validate Dependencies
+        run: npm ci
+
+      - name: Commit and Push Package Lock
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add package-lock.json
+
+          if git diff --cached --quiet; then
+            echo "Package lock is already up to date"
+          else
+            git commit -m "fix: automatically synchronise package-lock.json"
+            git push origin HEAD:uat
+          fi
